@@ -9,7 +9,7 @@ button,input,label{font:inherit;border:0;border-radius:4px;padding:7px 12px;back
 .d{display:flex;gap:24px;align-items:flex-start;margin-top:16px}.d>.v{width:240px;flex:none}
 .e{min-width:48px;margin:0 6px 6px 0}.on{background:#ffca3a;color:#14213d;font-weight:700}
 small{opacity:.75;display:block}
-#menu{position:relative}#menu summary{list-style:none;cursor:pointer;font-size:22px;padding:2px 12px;background:#2b3b66;border-radius:4px}
+#menu{position:relative;margin-left:auto}#menu summary{list-style:none;cursor:pointer;font-size:22px;padding:2px 12px;background:#2b3b66;border-radius:4px}
 #menu div{position:absolute;right:0;top:110%;display:flex;flex-direction:column;gap:6px;background:#0d1730;padding:8px;border-radius:6px;white-space:nowrap;box-shadow:0 6px 20px #0008}
 .v{display:block;position:relative;margin-bottom:6px}.c .v img,.c .v .ph{margin:0}
 .st,.no{position:absolute;right:6px;padding:3px 9px;border-radius:8px;font-size:13px;font-weight:700;background:#dde1ea;color:#111}
@@ -29,6 +29,7 @@ header{gap:8px}#charge{order:-3;flex:1;margin:0;font-size:13px}#menu{order:-2;ma
 #q{order:-1;flex:1 0 100%}#fs,#tri{flex:1 1 40%;min-width:0}header>span:not(#charge):not(#nb){display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 #grid{grid-template-columns:repeat(3,minmax(0,1fr))}.c{min-width:0;font-size:13px}.d>.v{width:min(240px,100%);align-self:center}.d>div{width:100%;min-width:0}
 #grid input,#at,#as,#an,#jt{width:100%;margin:4px 0;font-size:16px}#grid select{font-size:16px}h2{font-size:20px;overflow-wrap:anywhere}.st,.no{max-width:calc(100% - 6px);white-space:nowrap}}
+.v img,.v .ph{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;border-radius:4px;background:#0d1730}.v img.entiere{object-fit:contain}
 </style>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
 <header><span id="charge" role="status" style="margin-right:auto"></span><input id="q" placeholder="Chercher un titre">
@@ -139,7 +140,7 @@ async function sync(){
   }catch(e){etat('ko','Chargement interrompu');$('#msg').textContent=e.message+' Vérifiez la connexion, puis relancez l’application.'}
   busy=false;
 }
-const img=t=>url(t)?el('img',{src:local[url(t)]||url(t),loading:'lazy',alt:''}):el('div',{className:'ph'});
+const img=t=>url(t)?el('img',{src:local[url(t)]||url(t),loading:'lazy',alt:'',onload:e=>{const r=e.target.naturalWidth/e.target.naturalHeight;e.target.classList.toggle('entiere',r>0.85||r<0.5)}}):el('div',{className:'ph'});
 const court=s=>/^\s*en cours/i.test(s||'')?'En cours':(s||'').trim();
 function carte(t){
   const [s,n]=S.infos[t]||[],v=el('span',{className:'v'},img(t));
