@@ -22,13 +22,14 @@ small{opacity:.75;display:block}
 @keyframes r{to{transform:rotate(360deg)}}
 @media(max-width:700px){#ban{height:90px}#ban img:nth-child(n+3){display:none}#ban h1{padding:0 8px}header{position:static;padding:10px}main{padding:10px}
 #q{width:100%}#grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}.st,.no{font-size:11px;padding:2px 5px;right:3px}.c b{font-size:13px;overflow-wrap:anywhere}.d{flex-direction:column}#grid input{max-width:100%;box-sizing:border-box}}
+header{z-index:100}#menu div{z-index:101}@media(max-width:700px){header{position:relative}}
 </style>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
 <header><span id="charge" role="status" style="margin-right:auto"></span><input id="q" placeholder="Chercher un titre">
 <button id="a">Ajouter un animé</button>
 <select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
 <details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchronisation PC / téléphone</button></div></details></header>
-<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Jeton GitHub (autorisation « gist » uniquement) :</p><input id="jt" type="password" size="30"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <input id="as" list="statuts" placeholder="Statut"> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main>
+<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Jeton GitHub (autorisation « gist » uniquement) :</p><input id="jt" type="password" size="30"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main>
 <script src="xlsx.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -264,7 +265,8 @@ function renommer(a,b){
 }
 function edition(t){
   const [s,n]=S.infos[t]||['',''];
-  const st=el('input',{value:s||''});st.setAttribute('list','statuts');
+  const actuel=court(s),choix=['En cours','Terminé'];if(actuel&&!choix.includes(actuel))choix.push(actuel);
+  const st=el('select',{},el('option',{value:'',textContent:'Non renseigné'}),...choix.map(x=>el('option',{value:x,textContent:x})));st.value=actuel;
   const no=el('input',{type:'number',min:0,max:10,step:'any',value:String(n||'').replace(',','.')});
   const es=el('input',{id:'es',value:liste(t).map(x=>x.c).join(', '),size:30,placeholder:'ex. : 25, 24, 12'});
   const avant=es.value;
