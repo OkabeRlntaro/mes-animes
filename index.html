@@ -23,6 +23,12 @@ small{opacity:.75;display:block}
 @media(max-width:700px){#ban{height:90px}#ban img:nth-child(n+3){display:none}#ban h1{padding:0 8px}header{position:static;padding:10px}main{padding:10px}
 #q{width:100%}#grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}.st,.no{font-size:11px;padding:2px 5px;right:3px}.c b{font-size:13px;overflow-wrap:anywhere}.d{flex-direction:column}#grid input{max-width:100%;box-sizing:border-box}}
 header{z-index:100}#menu div{z-index:101}@media(max-width:700px){header{position:relative}}
+html,body{max-width:100%;overflow-x:hidden}input,select,button{max-width:100%;box-sizing:border-box}
+@media(max-width:700px){
+header{gap:8px}#charge{order:-3;flex:1;margin:0;font-size:13px}#menu{order:-2;margin-left:auto}#menu div{width:max-content;max-width:calc(100vw - 20px)}#menu div>*{white-space:normal;text-align:left}
+#q{order:-1;flex:1 0 100%}#fs,#tri{flex:1 1 40%;min-width:0}header>span:not(#charge):not(#nb){display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#grid{grid-template-columns:repeat(3,minmax(0,1fr))}.c{min-width:0;font-size:13px}.d>.v{width:min(240px,100%);align-self:center}.d>div{width:100%;min-width:0}
+#grid input,#at,#as,#an,#jt{width:100%;margin:4px 0;font-size:16px}#grid select{font-size:16px}h2{font-size:20px;overflow-wrap:anywhere}.st,.no{max-width:calc(100% - 6px);white-space:nowrap}}
 </style>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
 <header><span id="charge" role="status" style="margin-right:auto"></span><input id="q" placeholder="Chercher un titre">
