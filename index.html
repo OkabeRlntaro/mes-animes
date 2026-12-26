@@ -35,7 +35,7 @@ header{gap:8px}#charge{order:-3;flex:1;margin:0;font-size:13px}#menu{order:-2;ma
 <button id="a">Ajouter un animé</button>
 <select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
 <details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchronisation PC / téléphone</button></div></details></header>
-<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Jeton GitHub (autorisation « gist » uniquement) :</p><input id="jt" type="password" size="30"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main>
+<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Mot de passe :</p><input id="jt" type="password" size="30" autocomplete="current-password"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main>
 <script src="xlsx.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -403,7 +403,17 @@ async function synchroniser(){
   enCours=false;
 }
 $('#sy').onclick=()=>{$('#menu').open=false;$('#pan').hidden=!$('#pan').hidden};
-$('#co').onclick=async()=>{localStorage.jeton=$('#jt').value.trim();delete localStorage.gist;delete S.h;$('#jt').value='';$('#pan').hidden=true;await synchroniser();sync()};
+const COFFRE={"s":"bAGG2t7AjxWhAjv8cNTVSA==","i":"UodkkH8vwJWT5lC4","c":"dyKLMF+FsgoSKEHa3jI1GKq4kZ82MqbHJNiAsMXNxZKo9VvbJeJLIxDs2FBoUu2QC3ESATJxQWM="};
+async function ouvrir(mdp){
+  const o=v=>Uint8Array.from(atob(v),x=>x.charCodeAt(0));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(mdp),'PBKDF2',false,['deriveKey']);
+  const cle=await crypto.subtle.deriveKey({name:'PBKDF2',salt:o(COFFRE.s),iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:o(COFFRE.i)},cle,o(COFFRE.c)));
+}
+$('#jt').onkeydown=e=>{if(e.key=='Enter')$('#co').click()};
+$('#co').onclick=async()=>{let jeton;
+  try{jeton=await ouvrir($('#jt').value.trim())}catch{$('#nuage').textContent='Mot de passe incorrect.';return}
+  localStorage.jeton=jeton;delete localStorage.gist;delete S.h;$('#jt').value='';$('#pan').hidden=true;await synchroniser();sync()};
 document.addEventListener('visibilitychange',()=>synchroniser());
 $('#q').oninput=$('#fs').onchange=$('#n1').onchange=$('#n2').onchange=grid;
 $('#f').onchange=async e=>{
