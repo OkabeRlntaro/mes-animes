@@ -33,13 +33,17 @@ header{gap:8px}#charge{order:-3;flex:1;margin:0;font-size:13px}#menu{order:-2;ma
 main{padding-right:44px}#index{position:fixed;right:4px;bottom:8px;z-index:50;display:flex;flex-direction:column;background:#0d1730e6;border-radius:12px;padding:4px 0;touch-action:none;user-select:none}
 #index[hidden]{display:none}#index button{background:none;padding:0;width:28px;height:min(20px,calc((100vh - 190px)/28));font-size:min(13px,calc((100vh - 190px)/34));line-height:1;font-weight:700;color:#ffca3a}#index button:disabled{color:#ffffff40}
 @media(max-width:700px){main{padding-right:30px}#index{right:2px}#index button{width:22px}}
+#role{position:absolute;top:8px;left:8px;z-index:60;background:#0d1730f2;border-radius:8px;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box}#role input{width:11em;font-size:16px}
+button:disabled,label.off{opacity:.4;cursor:not-allowed}.lecture .c{cursor:default}
+@media(max-width:700px){#role{position:static;border-radius:0}}
 </style>
+<div id="role"><b id="rn"></b> <button id="rm"></button><span id="rp" hidden> <input id="jt" type="password" placeholder="Mot de passe" autocomplete="current-password"> <button id="co">Valider</button> <small id="re"></small></span></div>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
 <header><span id="charge" role="status" style="margin-right:auto"></span><input id="q" placeholder="Chercher un titre">
 <button id="a">Ajouter un animé</button>
 <select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
-<details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchronisation PC / téléphone</button></div></details></header>
-<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Mot de passe :</p><input id="jt" type="password" size="30" autocomplete="current-password"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
+<details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchroniser maintenant</button></div></details></header>
+<main><small id="etat"></small><small id="nuage"></small><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
 <script src="xlsx.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -47,7 +51,7 @@ let S={},current=null,busy=false,last=0;
 try{S=JSON.parse(localStorage.s)}catch{}
 const ecrire=()=>localStorage.s=JSON.stringify(S);
 let attente=0;
-const save=()=>{if(S.h)marquer();ecrire();if(!attente&&localStorage.jeton)attente=setTimeout(()=>{attente=0;synchroniser()},30000)};
+const save=()=>{if(S.h)marquer();ecrire();if(!attente&&sessionStorage.jeton)attente=setTimeout(()=>{attente=0;synchroniser()},30000)};
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
 const pause=ms=>new Promise(f=>setTimeout(f,ms));
 const charger=L=>{S.titles=L.map(x=>x[0]);S.infos=Object.fromEntries(L.map(x=>[x[0],[x[1],x[2],x[3]||'']]))};
@@ -186,7 +190,7 @@ function aller(i){
 // position dans la liste, mémorisée à l'ouverture d'une fiche et retrouvée au retour
 let position=0;
 history.scrollRestoration='manual';
-function ouvrirFiche(t){position=scrollY;if(!history.state)history.pushState({fiche:1},'');page(t)}
+function ouvrirFiche(t){if(!admin())return;position=scrollY;if(!history.state)history.pushState({fiche:1},'');page(t)}
 function retour(){editing='';grid();scrollTo(0,position)}
 addEventListener('popstate',()=>{if(current)retour()});
 function grid(){
@@ -252,6 +256,7 @@ function ep(id,n,label){
 }
 let editing='';
 async function page(t){
+  if(!admin())return;
   $('#index').hidden=true;
   current=t;const i=S.info[S.map[t]];
   const eps=el('div'),alt=el('div');
@@ -319,7 +324,7 @@ function edition(t){
     }}),' ',el('button',{textContent:'Rétablir les saisons automatiques',onclick:()=>{delete S.perso[t];save();page(t)}})));
 }
 $('#a').onclick=()=>{$('#ajout').hidden=!$('#ajout').hidden;$('#at').focus()};
-$('#ok').onclick=()=>{
+$('#ok').onclick=()=>{if(!admin())return;
   const t=$('#at').value.trim();if(!t)return;
   const deja=S.titles.find(x=>x.toLowerCase()==t.toLowerCase());
   if(!deja){S.titles.unshift(t);S.infos[t]=[$('#as').value.trim(),$('#an').value,''];delete S.map[t];delete S.aff[t];save()}
@@ -402,13 +407,37 @@ function fusionner(d){
   return change;
 }
 async function github(chemin,options={}){
-  const r=await fetch('https://api.github.com/'+chemin,{cache:'no-store',...options,headers:{Authorization:'Bearer '+localStorage.jeton,Accept:'application/vnd.github+json'}});
+  const r=await fetch('https://api.github.com/'+chemin,{cache:'no-store',...options,headers:{Authorization:'Bearer '+sessionStorage.jeton,Accept:'application/vnd.github+json'}});
   if(!r.ok)throw Error(r.status==401?'jeton refusé':'erreur '+r.status);
   return r.json();
 }
 let enCours=false;
+const F_PUBLIC='mes-animes-public.json';
+const empreinte=s=>{let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))|0;return x+':'+s.length};
+async function publier(contenu){
+  if(localStorage.publie==empreinte(contenu))return;
+  const id=localStorage.gistPublic||(await github('gists?per_page=100')).find(g=>g.files[F_PUBLIC])?.id;
+  const files={[F_PUBLIC]:{content:contenu}};
+  const g=await github(id?'gists/'+id:'gists',{method:id?'PATCH':'POST',body:JSON.stringify(id?{files}:{files,public:true,description:'Mes animés (lecture)'})});
+  localStorage.gistPublic=g.id;localStorage.publie=empreinte(contenu);
+}
+let derniereLecture=0;
+async function lirePublic(){
+  if(!location.hostname.endsWith('.github.io')||Date.now()-derniereLecture<60000)return;
+  derniereLecture=Date.now();
+  try{
+    const r=await fetch('https://api.github.com/users/'+location.hostname.split('.')[0]+'/gists?per_page=100',{cache:'no-store'});
+    if(!r.ok)throw 0;
+    const f=(await r.json()).find(g=>g.files[F_PUBLIC])?.files[F_PUBLIC];
+    if(!f){$('#nuage').textContent='La liste n’est pas encore publiée.';return}
+    const d=await (await fetch(f.raw_url,{cache:'no-store'})).json();
+    S.h=S.h||{};if(fusionner(d)){ecrire();if(!current)grid()}
+    $('#nuage').textContent='';
+  }catch{$('#nuage').textContent='Liste en ligne indisponible pour le moment.'}
+}
 async function synchroniser(){
-  if(!localStorage.jeton||enCours)return;enCours=true;
+  if(!sessionStorage.jeton)return lirePublic();
+  if(enCours)return;enCours=true;
   try{
     $('#nuage').textContent='Synchronisation…';
     let id=localStorage.gist,d={};
@@ -426,12 +455,12 @@ async function synchroniser(){
       const g=await github(id?'gists/'+id:'gists',{method:id?'PATCH':'POST',body:JSON.stringify(id?{files}:{files,public:false,description:'Mes animés'})});
       localStorage.gist=g.id;
     }
+    if(Object.keys(S.h).length)await publier(JSON.stringify({h:S.h,info:S.info}));
     if(change&&!current)grid();
     $('#nuage').textContent='Synchronisé à '+new Date().toLocaleTimeString('fr-FR');
   }catch(e){$('#nuage').textContent='Synchronisation impossible ('+e.message+'). Vos données restent sur cet appareil.'}
   enCours=false;
 }
-$('#sy').onclick=()=>{$('#menu').open=false;$('#pan').hidden=!$('#pan').hidden};
 const COFFRE={"s":"bAGG2t7AjxWhAjv8cNTVSA==","i":"UodkkH8vwJWT5lC4","c":"dyKLMF+FsgoSKEHa3jI1GKq4kZ82MqbHJNiAsMXNxZKo9VvbJeJLIxDs2FBoUu2QC3ESATJxQWM="};
 async function ouvrir(mdp){
   const o=v=>Uint8Array.from(atob(v),x=>x.charCodeAt(0));
@@ -439,14 +468,30 @@ async function ouvrir(mdp){
   const cle=await crypto.subtle.deriveKey({name:'PBKDF2',salt:o(COFFRE.s),iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:o(COFFRE.i)},cle,o(COFFRE.c)));
 }
+const admin=()=>!!sessionStorage.jeton;
+delete localStorage.jeton;
+function appliquerRole(){
+  const a=admin();
+  $('#rn').textContent='Rôle : '+(a?'Admin':'User');$('#rm').textContent=a?'Quitter':'✏️ Modifier';
+  for(const s of ['#a','#x','#sy','#f'])$(s).disabled=!a;
+  $('#f').parentNode.classList.toggle('off',!a);document.body.classList.toggle('lecture',!a);
+  if(!a){$('#ajout').hidden=true;editing='';if(current)grid()}
+}
+$('#rm').onclick=()=>{
+  if(admin()){synchroniser();delete sessionStorage.jeton;appliquerRole();return}
+  $('#rp').hidden=!$('#rp').hidden;$('#re').textContent='';$('#jt').focus();
+};
 $('#jt').onkeydown=e=>{if(e.key=='Enter')$('#co').click()};
 $('#co').onclick=async()=>{let jeton;
-  try{jeton=await ouvrir($('#jt').value.trim())}catch{$('#nuage').textContent='Mot de passe incorrect.';return}
-  localStorage.jeton=jeton;delete localStorage.gist;delete S.h;$('#jt').value='';$('#pan').hidden=true;await synchroniser();sync()};
+  try{jeton=await ouvrir($('#jt').value.trim())}catch{$('#re').textContent='Mot de passe incorrect.';return}
+  sessionStorage.jeton=jeton;$('#jt').value='';$('#rp').hidden=true;appliquerRole();
+  await synchroniser();sync();
+};
+$('#sy').onclick=()=>{$('#menu').open=false;synchroniser()};
 document.addEventListener('visibilitychange',()=>synchroniser());
 $('#q').oninput=$('#fs').onchange=$('#n1').onchange=$('#n2').onchange=grid;
 $('#f').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
+  const f=e.target.files[0];if(!f||!admin())return;
   $('#menu').open=false;
   try{
     const wb=XLSX.read(await f.arrayBuffer());
@@ -463,5 +508,5 @@ $('#f').onchange=async e=>{
   }catch{$('#msg').textContent='Impossible de lire ce fichier.'}
   e.target.value='';
 };
-lire().catch(()=>{}).then(()=>{grid();synchroniser().then(()=>{chargerBanniere();sync()})});
+lire().catch(()=>{}).then(()=>{grid();appliquerRole();synchroniser().then(()=>{chargerBanniere();sync()})});
 </script></html>
