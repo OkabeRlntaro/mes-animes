@@ -30,13 +30,16 @@ header{gap:8px}#charge{order:-3;flex:1;margin:0;font-size:13px}#menu{order:-2;ma
 #grid{grid-template-columns:repeat(3,minmax(0,1fr))}.c{min-width:0;font-size:13px}.d>.v{width:min(240px,100%);align-self:center}.d>div{width:100%;min-width:0}
 #grid input,#at,#as,#an,#jt{width:100%;margin:4px 0;font-size:16px}#grid select{font-size:16px}h2{font-size:20px;overflow-wrap:anywhere}.st,.no{max-width:calc(100% - 6px);white-space:nowrap}}
 .v img,.v .ph{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;border-radius:4px;background:#0d1730}.v img.entiere{object-fit:contain}
+main{padding-right:44px}#index{position:fixed;right:4px;bottom:8px;z-index:50;display:flex;flex-direction:column;background:#0d1730e6;border-radius:12px;padding:4px 0;touch-action:none;user-select:none}
+#index[hidden]{display:none}#index button{background:none;padding:0;width:28px;height:min(20px,calc((100vh - 190px)/28));font-size:min(13px,calc((100vh - 190px)/34));line-height:1;font-weight:700;color:#ffca3a}#index button:disabled{color:#ffffff40}
+@media(max-width:700px){main{padding-right:30px}#index{right:2px}#index button{width:22px}}
 </style>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
 <header><span id="charge" role="status" style="margin-right:auto"></span><input id="q" placeholder="Chercher un titre">
 <button id="a">Ajouter un animé</button>
 <select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
 <details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchronisation PC / téléphone</button></div></details></header>
-<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Mot de passe :</p><input id="jt" type="password" size="30" autocomplete="current-password"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main>
+<main><small id="etat"></small><small id="nuage"></small><div id="pan" hidden><p>Mot de passe :</p><input id="jt" type="password" size="30" autocomplete="current-password"> <button id="co">Connecter</button></div><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
 <script src="xlsx.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -164,6 +167,22 @@ const trier=L=>{
   const rang=t=>isNaN(note(t))?99:tri=='haut'?-note(t):note(t);
   return [...L].sort((a,b)=>(tri=='az'?0:rang(a)-rang(b))||az(a,b));
 };
+const repere=t=>{
+  if($('#tri').value!='az'){const n=note(t);return isNaN(n)?'–':String(Math.floor(n))}
+  const c=t.normalize('NFD').charAt(0).toUpperCase();return c>='A'&&c<='Z'?c:'#';
+};
+function indexer(L){
+  const tri=$('#tri').value,notes=[...Array(11).keys()].map(String);
+  const cles=tri=='az'?['#',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']:[...(tri=='haut'?notes.reverse():notes),'–'];
+  const premiers={};L.forEach((t,i)=>premiers[repere(t)]??=i);
+  $('#index').hidden=!L.length;
+  $('#index').replaceChildren(...cles.map(k=>el('button',{textContent:k,disabled:!(k in premiers),onclick:()=>aller(premiers[k])})));
+}
+function aller(i){
+  const c=$('#grid').children[i];if(!c)return;
+  const haut=getComputedStyle($('header')).position=='sticky'?$('header').offsetHeight:0;
+  scrollTo(0,c.getBoundingClientRect().top+scrollY-haut-8);
+}
 function grid(){
   for(const x of Object.values(S.infos))x[0]=court(x[0]);
   const noms=new Map(S.titles.filter(statut).map(t=>[statut(t),S.infos[t][0].trim()]));
@@ -177,6 +196,7 @@ function grid(){
   $('#grid').replaceChildren(...L.map(t=>{
     return el('button',{className:'c',onclick:()=>page(t)},carte(t),el('b',{textContent:t}));
   }));
+  indexer(L);
 }
 function etat(classe,texte){$('#charge').replaceChildren(el('i',{className:classe,textContent:classe=='ok'?'✓':classe=='ko'?'!':''}),texte)}
 // Chaîne préquelle / suite, plus les OVA, spéciaux et films qui s'y rattachent
@@ -226,6 +246,7 @@ function ep(id,n,label){
 }
 let editing='';
 async function page(t){
+  $('#index').hidden=true;
   current=t;const i=S.info[S.map[t]];
   const eps=el('div'),alt=el('div');
   const champ=el('input',{value:t,size:36});
@@ -332,6 +353,7 @@ function reprendre(rows){
     }
   }
 }
+$('#index').onpointermove=e=>{if(!e.buttons)return;const b=document.elementFromPoint(e.clientX,e.clientY);if(b?.parentNode?.id=='index'&&!b.disabled)b.click()};
 $('#tri').value=S.tri||'az';
 $('#tri').onchange=()=>{S.tri=$('#tri').value;save();grid()};
 // Bannière : personnage principal de chaque série, adresses mémorisées
