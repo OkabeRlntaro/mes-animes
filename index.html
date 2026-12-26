@@ -183,6 +183,12 @@ function aller(i){
   const haut=getComputedStyle($('header')).position=='sticky'?$('header').offsetHeight:0;
   scrollTo(0,c.getBoundingClientRect().top+scrollY-haut-8);
 }
+// position dans la liste, mémorisée à l'ouverture d'une fiche et retrouvée au retour
+let position=0;
+history.scrollRestoration='manual';
+function ouvrirFiche(t){position=scrollY;if(!history.state)history.pushState({fiche:1},'');page(t)}
+function retour(){editing='';grid();scrollTo(0,position)}
+addEventListener('popstate',()=>{if(current)retour()});
 function grid(){
   for(const x of Object.values(S.infos))x[0]=court(x[0]);
   const noms=new Map(S.titles.filter(statut).map(t=>[statut(t),S.infos[t][0].trim()]));
@@ -194,7 +200,7 @@ function grid(){
   const L=trier(S.titles.filter(t=>t.toLowerCase().includes(q)&&garde(t)));
   $('#nb').textContent=L.length+' / '+S.titles.length;
   $('#grid').replaceChildren(...L.map(t=>{
-    return el('button',{className:'c',onclick:()=>page(t)},carte(t),el('b',{textContent:t}));
+    return el('button',{className:'c',onclick:()=>ouvrirFiche(t)},carte(t),el('b',{textContent:t}));
   }));
   indexer(L);
 }
@@ -259,7 +265,7 @@ async function page(t){
   champ.onkeydown=e=>{if(e.key=='Enter')chercher()};
   const naut='https://www.nautiljon.com/animes/'+encodeURIComponent(t.toLowerCase()).replace(/%20/g,'+')+'.html';
   $('#grid').className='fiche';
-  $('#grid').replaceChildren(el('button',{textContent:'Retour à la liste',onclick:()=>{editing='';grid()}}),el('div',{className:'d'},carte(t),
+  $('#grid').replaceChildren(el('button',{textContent:'Retour à la liste',onclick:()=>history.state?history.back():retour()}),el('div',{className:'d'},carte(t),
     el('div',{},el('h2',{},t+' ',el('button',{textContent:'✏️',title:'Éditer l’animé',ariaLabel:'Éditer l’animé',onclick:()=>{const z=$('#zone');z.hidden=!z.hidden;editing=z.hidden?'':t}})),el('small',{textContent:i?i.n:''}),
       el('div',{id:'zone',hidden:editing!=t},edition(t),
       el('p',{},'Mauvais titre ? ',champ,' ',el('button',{textContent:'Chercher',onclick:chercher}),' ',el('button',{textContent:'Voir sur Nautiljon',onclick:()=>window.open(naut)})),alt,
@@ -309,7 +315,7 @@ function edition(t){
     }}),' ',el('button',{textContent:'🗑 Supprimer de la liste',style:'background:#a32b2b',onclick:e=>{
       const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Cliquer encore pour supprimer définitivement';return}
       S.titles=S.titles.filter(x=>x!=t);for(const o of [S.infos,S.map,S.aff,S.perso])delete o[t];
-      editing='';save();grid();
+      editing='';save();retour();
     }}),' ',el('button',{textContent:'Rétablir les saisons automatiques',onclick:()=>{delete S.perso[t];save();page(t)}})));
 }
 $('#a').onclick=()=>{$('#ajout').hidden=!$('#ajout').hidden;$('#at').focus()};
