@@ -36,14 +36,19 @@ main{padding-right:44px}#index{position:fixed;right:4px;bottom:8px;z-index:50;di
 #role{position:absolute;top:8px;left:8px;z-index:60;background:#0d1730f2;border-radius:8px;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box}#role input{width:11em;font-size:16px}
 button:disabled,label.off{opacity:.4;cursor:not-allowed}.lecture .c{cursor:default}
 @media(max-width:700px){#role{position:static;border-radius:0}}
+html,body{overflow-x:clip}
+#rech{position:relative;display:inline-flex}#rech input{width:100%;padding-right:36px}#qx{position:absolute;right:0;top:0;bottom:0;background:none;font-size:20px;padding:0 10px}#qx[hidden]{display:none}
+#menu div>*{display:block;width:100%;box-sizing:border-box;margin:0;font:inherit;line-height:1.4;text-align:left;padding:7px 12px}
+#ban h1{cursor:pointer}#fg{max-width:100%}#conf{background:#4a2330;border-radius:8px;padding:12px 16px;margin-bottom:16px}
+@media(max-width:700px){#rech{order:-1;flex:1 0 100%}#fg{flex:1 1 40%}}
 </style>
 <div id="role"><b id="rn"></b> <button id="rm"></button><span id="rp" hidden> <input id="jt" type="password" placeholder="Mot de passe" autocomplete="current-password"> <button id="co">Valider</button> <small id="re"></small></span></div>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
-<header><span id="charge" role="status" style="margin-right:auto"></span><input id="q" placeholder="Chercher un titre">
+<header><span id="charge" role="status" style="margin-right:auto"></span><span id="rech"><input id="q" placeholder="Chercher un titre"><button id="qx" aria-label="Effacer la recherche" hidden>×</button></span><button id="rf">Réinitialiser les filtres</button>
 <button id="a">Ajouter un animé</button>
-<select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
+<select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="fg" aria-label="Filtrer par genre"></select><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
 <details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchroniser maintenant</button></div></details></header>
-<main><small id="etat"></small><small id="nuage"></small><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
+<main><small id="etat"></small><small id="nuage"></small><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="conf" hidden></div><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
 <script src="xlsx.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -59,25 +64,7 @@ if(S.v!=3){const old=S;S={v:3,map:{},info:{},seen:{}};charger(old.titles?.length
 
 S.aff=S.aff||{};
 if(!S.v4){for(const t in S.map)if(!S.map[t])delete S.map[t];for(const x of DEFAUT)if(S.infos[x[0]])S.infos[x[0]][2]=x[3];S.v4=1;save()}
-const local={};
-const base=new Promise((ok,ko)=>{const r=indexedDB.open('affiches',1);r.onupgradeneeded=()=>r.result.createObjectStore('i');r.onsuccess=()=>ok(r.result);r.onerror=ko});
-const lire=()=>base.then(db=>new Promise(ok=>{const c=db.transaction('i').objectStore('i').openCursor();c.onsuccess=()=>{const x=c.result;if(x){local[x.key]=URL.createObjectURL(x.value);x.continue()}else ok()}}));
 const url=t=>S.aff[t]||S.info[S.map[t]]?.img||'';
-let copie=false;
-async function enregistrer(){
-  if(copie)return;copie=true;let echecs=0;
-  try{
-    const db=await base,L=[...new Set(S.titles.map(url))].filter(u=>u.startsWith('http'));
-    for(const u of L){
-      if(local[u])continue;
-      try{const r=await fetch(u);if(!r.ok)throw 0;const b=await r.blob();db.transaction('i','readwrite').objectStore('i').put(b,u);local[u]=URL.createObjectURL(b);echecs=0}
-      catch{if(++echecs>7)break}
-      $('#etat').textContent='Affiches enregistrées sur ce PC : '+L.filter(x=>local[x]).length+' / '+L.length;
-    }
-    $('#etat').textContent='Affiches enregistrées sur ce PC : '+L.filter(x=>local[x]).length+' / '+L.length+(echecs>7?' (le site des images refuse la copie, leurs adresses restent mémorisées)':'');
-  }catch{}
-  copie=false;
-}
 // Sources de secours, sans clé
 async function secours(t){
   const q=encodeURIComponent(t);
@@ -111,13 +98,13 @@ function gql(query,variables){
   };
   return file=file.then(run,run);
 }
-const F='id format episodes title{romaji english} coverImage{large} nextAiringEpisode{episode}';
+const F='id genres format episodes title{romaji english} coverImage{large} nextAiringEpisode{episode}';
 async function search(list,per=1){
   const v={};list.forEach((t,i)=>v['q'+i]=t);
   const d=await gql('query('+list.map((_,i)=>'$q'+i+':String').join()+'){'+list.map((_,i)=>`s${i}:Page(perPage:${per}){media(search:$q${i},type:ANIME){${F}}}`).join('')+'}',v);
   return list.map((_,i)=>d['s'+i].media);
 }
-const mini=m=>({id:m.id,f:m.format,n:m.title.english||m.title.romaji,img:m.coverImage.large,c:m.episodes||(m.nextAiringEpisode?m.nextAiringEpisode.episode-1:0)});
+const mini=m=>({...(m.genres&&{g:m.genres}),id:m.id,f:m.format,n:m.title.english||m.title.romaji,img:m.coverImage.large,c:m.episodes||(m.nextAiringEpisode?m.nextAiringEpisode.episode-1:0)});
 function choose(t,m){S.map[t]=m.id;S.info[m.id]={...S.info[m.id],...mini(m)}}
 const variantes=t=>[...new Set([t.replace(/\(.*?\)/g,''),...t.split(/[\/(]/)].map(x=>x.replace(')','').trim()).filter(x=>x&&x!=t))];
 async function sync(){
@@ -136,29 +123,37 @@ async function sync(){
       save();if(lot.includes(current))page(current);if(!current&&(n++<3||n%5==0))grid();
     }
     $('#msg').textContent='';if(!current)grid();
+    const sg=[...new Set(S.titles.map(t=>S.map[t]).filter(id=>id&&S.info[id]&&!S.info[id].g))];
+    for(let k=0;k<sg.length;k+=50){
+      etat('en','Genres : '+k+' / '+sg.length);
+      const ids=sg.slice(k,k+50),d=await gql('query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id genres}}}',{ids});
+      for(const id of ids)S.info[id].g=d.Page.media.find(m=>m.id==id)?.genres||[];
+      save();if(!current)grid();
+    }
     const reste=[...new Set(S.titles.map(t=>S.map[t]).filter(id=>id&&S.info[id]&&S.info[id].v!=2))];
     for(let k=0;k<reste.length;k+=50){
       etat('en','Saisons, OVA et films : '+k+' / '+reste.length);
       await completer(reste.slice(k,k+50));
     }
-    etat('en','Enregistrement des images…');await enregistrer();
+    
     if(S.titles.some(t=>!(t in S.map))){busy=false;return sync()}
     etat('ok','Tout est chargé');
   }catch(e){etat('ko','Chargement interrompu');$('#msg').textContent=e.message+' Vérifiez la connexion, puis relancez l’application.'}
   busy=false;
 }
-const img=t=>url(t)?el('img',{src:local[url(t)]||url(t),loading:'lazy',alt:'',onload:e=>{const r=e.target.naturalWidth/e.target.naturalHeight;e.target.classList.toggle('entiere',r>0.85||r<0.5)}}):el('div',{className:'ph'});
+const img=t=>url(t)?el('img',{src:url(t),loading:'lazy',alt:'',onload:e=>{const r=e.target.naturalWidth/e.target.naturalHeight;e.target.classList.toggle('entiere',r>0.85||r<0.5)}}):el('div',{className:'ph'});
 const court=s=>/^\s*en cours/i.test(s||'')?'En cours':(s||'').trim();
 function carte(t){
   const [s,n]=S.infos[t]||[],v=el('span',{className:'v'},img(t));
   if(s)v.append(el('span',{className:'st'+(/^termin/i.test(s)?' fini':/^en cours/i.test(s)?' cours':''),textContent:court(s)}));
-  if(n!==undefined&&n!=='')v.append(el('span',{className:'no',textContent:String(n).replace('.',',')+'/10'}));
+  if(n!==undefined&&n!=='')v.append(el('span',{className:'no',textContent:String(n).replace('.',',')+'/10 ★'}));
   return v;
 }
 const statut=t=>((S.infos[t]||[])[0]||'').trim().toLowerCase();
 const note=t=>parseFloat(String((S.infos[t]||[])[1]||'').replace(',','.'));
 function options(sel,L){const v=sel.value;sel.replaceChildren(...L.map(([value,textContent])=>el('option',{value,textContent})));sel.value=L.some(x=>x[0]==v)?v:''}
 function garde(t){
+  const g=$('#fg').value;if(g&&!(S.info[S.map[t]]?.g||[]).includes(g))return false;
   const s=$('#fs').value,a=$('#n1').value,b=$('#n2').value,n=note(t);
   if(s&&(s=='-'?statut(t):statut(t)!=s))return false;
   if(a=='-')return isNaN(n);
@@ -193,7 +188,13 @@ history.scrollRestoration='manual';
 function ouvrirFiche(t){if(!admin())return;position=scrollY;if(!history.state)history.pushState({fiche:1},'');page(t)}
 function retour(){editing='';grid();scrollTo(0,position)}
 addEventListener('popstate',()=>{if(current)retour()});
+const GENRES={Adventure:'Aventure',Comedy:'Comédie',Drama:'Drame',Horror:'Horreur','Mahou Shoujo':'Magical girl',Music:'Musique',Mystery:'Mystère',Psychological:'Psychologique','Sci-Fi':'Science-fiction','Slice of Life':'Tranche de vie',Sports:'Sport',Supernatural:'Surnaturel'};
+const fr=g=>GENRES[g]||g;
+function accueil(){for(const s of ['#q','#fs','#n1','#n2','#fg'])$(s).value='';editing='';grid();scrollTo(0,0)}
 function grid(){
+  const choisi=$('#fg').value,tous=[...new Set(S.titles.flatMap(t=>S.info[S.map[t]]?.g||[]))].sort((a,b)=>fr(a).localeCompare(fr(b),'fr'));
+  $('#fg').replaceChildren(el('option',{value:'',textContent:'Tous les genres'}),...tous.map(g=>el('option',{value:g,textContent:fr(g)})));
+  $('#fg').value=choisi;$('#qx').hidden=!$('#q').value;
   for(const x of Object.values(S.infos))x[0]=court(x[0]);
   const noms=new Map(S.titles.filter(statut).map(t=>[statut(t),S.infos[t][0].trim()]));
   options($('#fs'),[['','Tous les statuts'],...[...noms].sort(),['-','Sans statut']]);
@@ -233,20 +234,20 @@ async function completer(ids){
   for(const s of series){
     const i=S.info[s.id];if(!i)continue;
     const L=new Map([...s.bonus,...[...s.chaine].filter(id=>cache.has(id)).map(id=>[id,cache.get(id)])]);
-    i.saisons=[...L.values()].map(m=>{const a=m.startDate||{},x={...mini(m),d:(a.year||9999)*10000+(a.month||0)*100+(a.day||0)};delete x.img;return x}).sort((a,b)=>a.d-b.d);
+    i.saisons=[...L.values()].map(m=>{const a=m.startDate||{},x={...mini(m),d:(a.year||9999)*10000+(a.month||0)*100+(a.day||0)};delete x.img;delete x.g;return x}).sort((a,b)=>a.d-b.d);
     i.v=2;
   }
   save();
 }
 function auto(t){
-  if(!/^termin/i.test(statut(t)))return;
-  S.coche=S.coche||{};
+  if(!/^termin/i.test(statut(t)))return false;
+  S.coche=S.coche||{};let change=false;
   for(const s of [...liste(t),...films(t)]){
-    const vu=S.seen[s.id]||(S.seen[s.id]={});
-    for(let n=(S.coche[s.id]||0)+1;n<=s.c;n++)vu[n]=1;
-    S.coche[s.id]=Math.max(S.coche[s.id]||0,s.c);
+    const vu=S.seen[s.id]||(S.seen[s.id]={}),fait=S.coche[s.id]||0;
+    for(let n=fait+1;n<=s.c;n++){vu[n]=1;change=true}
+    S.coche[s.id]=Math.max(fait,s.c);
   }
-  save();
+  return change;
 }
 function ep(id,n,label){
   const seen=S.seen[id]||(S.seen[id]={});
@@ -264,21 +265,21 @@ async function page(t){
   const chercher=async()=>{
     alt.textContent='Recherche…';
     try{const r=(await search([champ.value],10))[0];
-      alt.replaceChildren(...r.length?r.map(m=>el('button',{className:'e',textContent:mini(m).n+' ('+m.format+')',onclick:()=>{delete S.aff[t];choose(t,m);save();page(t);enregistrer()}})):['Aucun résultat. Essayez le titre japonais ou anglais.']);
+      alt.replaceChildren(...r.length?r.map(m=>el('button',{className:'e',textContent:mini(m).n+' ('+m.format+')',onclick:()=>{delete S.aff[t];choose(t,m);save();page(t)}})):['Aucun résultat. Essayez le titre japonais ou anglais.']);
     }catch(e){alt.textContent=e.message}
   };
   champ.onkeydown=e=>{if(e.key=='Enter')chercher()};
   const naut='https://www.nautiljon.com/animes/'+encodeURIComponent(t.toLowerCase()).replace(/%20/g,'+')+'.html';
   $('#grid').className='fiche';
   $('#grid').replaceChildren(el('button',{textContent:'Retour à la liste',onclick:()=>history.state?history.back():retour()}),el('div',{className:'d'},carte(t),
-    el('div',{},el('h2',{},t+' ',el('button',{textContent:'✏️',title:'Éditer l’animé',ariaLabel:'Éditer l’animé',onclick:()=>{const z=$('#zone');z.hidden=!z.hidden;editing=z.hidden?'':t}})),el('small',{textContent:i?i.n:''}),
+    el('div',{},el('h2',{},t+' ',el('button',{textContent:'✏️',title:'Éditer l’animé',ariaLabel:'Éditer l’animé',onclick:()=>{const z=$('#zone');z.hidden=!z.hidden;editing=z.hidden?'':t}})),el('small',{textContent:i?i.n:''}),el('p',{textContent:'Genres : '+((i?.g||[]).map(fr).join(', ')||'non renseignés')}),
       el('div',{id:'zone',hidden:editing!=t},edition(t),
       el('p',{},'Mauvais titre ? ',champ,' ',el('button',{textContent:'Chercher',onclick:chercher}),' ',el('button',{textContent:'Voir sur Nautiljon',onclick:()=>window.open(naut)})),alt,
       el('p',{},el('button',{textContent:'Chercher sur Google Images',onclick:()=>window.open('https://www.google.com/search?udm=2&q='+encodeURIComponent(t+' anime affiche'))}),' ',
-        ...(()=>{const c=el('input',{placeholder:'Adresse de l’image (https://…)',size:40});return[c,' ',el('button',{textContent:'Utiliser cette image',onclick:()=>{const u=c.value.trim();if(u.startsWith('https://')){S.aff[t]=u;save();page(t);enregistrer()}}})]})())),eps)));
+        ...(()=>{const c=el('input',{placeholder:'Adresse de l’image (https://…)',size:40});return[c,' ',el('button',{textContent:'Utiliser cette image',onclick:()=>{const u=c.value.trim();if(u.startsWith('https://')){S.aff[t]=u;save();page(t)}}})]})())),eps)));
   scrollTo(0,0);
   const montrer=()=>{
-    auto(t);
+    if(auto(t))save();
     const L=liste(t);
     const tout=vu=>{
       for(const s of [...L,...films(t)])S.seen[s.id]=vu?Object.fromEntries(Array.from({length:s.c},(_,n)=>[n+1,1])):{};
@@ -336,12 +337,14 @@ $('#menu').onclick=e=>{if(e.target.id=='x')$('#menu').open=false};
 document.addEventListener('click',e=>{if(!$('#menu').contains(e.target))$('#menu').open=false});
 $('#x').onclick=()=>{
   const L=[['Numéro','Animés','Progression','Note','Attentes','Affiche','Saisons (épisodes)','Épisodes vus (saison:épisodes)','Données (ne pas modifier)']];
+  let change=false;
   trier(S.titles).forEach((t,k)=>{
-    auto(t);
+    change=auto(t)||change;
     const i=S.info[S.map[t]],[st,no,at]=S.infos[t]||[],sa=liste(t);
     const vus=[...sa,...films(t)].map((s,n)=>{const e=Object.keys(S.seen[s.id]||{}).map(Number);return e.length?(n+1)+':'+plages(e):''}).filter(Boolean).join('; ');
     L.push([k+1,t,st,no&&!isNaN(no)?+no:no,at,url(t),sa.map((s,n)=>(n+1)+': '+s.c).join('; '),vus,i?JSON.stringify(i):'']);
   });
+  if(change)save();
   const ws=XLSX.utils.aoa_to_sheet(L);ws['!cols']=[8,40,14,7,20,50,24,30,12].map(wch=>({wch}));
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Animés');XLSX.writeFile(wb,'MesAnimes.xlsx');
 };
@@ -395,7 +398,7 @@ function marquer(){
 }
 function fusionner(d){
   let change=false;S.coche=S.coche||{};
-  for(const id in d.info||{})if(!S.info[id]||(d.info[id].v||0)>(S.info[id].v||0)){S.info[id]=d.info[id];change=true}
+  for(const id in d.info||{})if(!S.info[id]||(d.info[id].v||0)>(S.info[id].v||0)||(d.info[id].g&&!S.info[id].g)){S.info[id]=d.info[id];change=true}
   for(const [k,x] of Object.entries(d.h||{})){
     if(S.h[k]&&S.h[k][0]>=x[0])continue;
     S.h[k]=x;change=true;const n=k.slice(1),v=x[1]&&JSON.parse(x[1]);
@@ -435,9 +438,11 @@ async function lirePublic(){
     $('#nuage').textContent='';
   }catch{$('#nuage').textContent='Liste en ligne indisponible pour le moment.'}
 }
-async function synchroniser(){
+let envoiEnCours=Promise.resolve();
+function synchroniser(){return envoiEnCours=envoiEnCours.then(_sync,_sync)}
+async function _sync(){
   if(!sessionStorage.jeton)return lirePublic();
-  if(enCours)return;enCours=true;
+  let reussi=false;
   try{
     $('#nuage').textContent='Synchronisation…';
     let id=localStorage.gist,d={};
@@ -457,9 +462,9 @@ async function synchroniser(){
     }
     if(Object.keys(S.h).length)await publier(JSON.stringify({h:S.h,info:S.info}));
     if(change&&!current)grid();
-    $('#nuage').textContent='Synchronisé à '+new Date().toLocaleTimeString('fr-FR');
+    $('#nuage').textContent='Synchronisé à '+new Date().toLocaleTimeString('fr-FR');reussi=true;
   }catch(e){$('#nuage').textContent='Synchronisation impossible ('+e.message+'). Vos données restent sur cet appareil.'}
-  enCours=false;
+  return reussi;
 }
 const COFFRE={"s":"bAGG2t7AjxWhAjv8cNTVSA==","i":"UodkkH8vwJWT5lC4","c":"dyKLMF+FsgoSKEHa3jI1GKq4kZ82MqbHJNiAsMXNxZKo9VvbJeJLIxDs2FBoUu2QC3ESATJxQWM="};
 async function ouvrir(mdp){
@@ -477,8 +482,16 @@ function appliquerRole(){
   $('#f').parentNode.classList.toggle('off',!a);document.body.classList.toggle('lecture',!a);
   if(!a){$('#ajout').hidden=true;editing='';if(current)grid()}
 }
-$('#rm').onclick=()=>{
-  if(admin()){synchroniser();delete sessionStorage.jeton;appliquerRole();return}
+$('#rm').onclick=async()=>{
+  if(admin()){
+    const b=$('#rm');
+    if(!b.dataset.force){
+      b.disabled=true;b.textContent='Envoi…';clearTimeout(attente);attente=0;
+      const ok=await synchroniser();b.disabled=false;
+      if(!ok){b.dataset.force=1;b.textContent='Envoi impossible : quitter quand même';return}
+    }
+    delete b.dataset.force;delete sessionStorage.jeton;appliquerRole();return;
+  }
   $('#rp').hidden=!$('#rp').hidden;$('#re').textContent='';$('#jt').focus();
 };
 $('#jt').onkeydown=e=>{if(e.key=='Enter')$('#co').click()};
@@ -490,23 +503,40 @@ $('#co').onclick=async()=>{let jeton;
 $('#sy').onclick=()=>{$('#menu').open=false;synchroniser()};
 document.addEventListener('visibilitychange',()=>synchroniser());
 $('#q').oninput=$('#fs').onchange=$('#n1').onchange=$('#n2').onchange=grid;
+function verifier(rows){
+  const e=rows[0]||{},tete=v=>String(v??'').trim();
+  if(!/anim|titre|^nom/i.test(tete(e.B))||!/progress|statut/i.test(tete(e.C))||!/note/i.test(tete(e.D)))return 'la première ligne doit contenir les en-têtes en B (Animés), C (Progression) et D (Note).';
+  const notes=rows.slice(1).map(r=>tete(r.D)).filter(Boolean),ko=notes.filter(n=>!(+n.replace(',','.')>=0&&+n.replace(',','.')<=10));
+  if(ko.length>notes.length*.05)return ko.length+' valeurs de la colonne D ne sont pas des notes de 0 à 10.';
+  return '';
+}
+function refuser(m){$('#conf').hidden=false;$('#conf').replaceChildren('Import annulé, votre liste n’a pas changé : '+m);scrollTo(0,0)}
 $('#f').onchange=async e=>{
-  const f=e.target.files[0];if(!f||!admin())return;
+  const f=e.target.files[0];e.target.value='';if(!f||!admin())return;
   $('#menu').open=false;
   try{
-    const wb=XLSX.read(await f.arrayBuffer());
+    const wb=/\.(csv|tsv)$/i.test(f.name)?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:'A',defval:''});
+    const erreur=verifier(rows);if(erreur)return refuser(erreur);
     const L=new Map();
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:'A'});
-    for(const r of rows){
-      const v=String(r.B??'').trim();
-      if(v&&!/^(noms?|titres?|anim[eé]s?)$/i.test(v))L.set(v,[v,String(r.C??''),String(r.D??''),String(r.E??'')]);
-    }
-    charger([...L.values()]);
-    if(rows[0]?.F=='Affiche')reprendre(rows);
-    for(const t in S.map)if(!S.map[t])delete S.map[t];
-    save();grid();sync();enregistrer();
-  }catch{$('#msg').textContent='Impossible de lire ce fichier.'}
-  e.target.value='';
+    for(const r of rows.slice(1)){const v=String(r.B).trim();if(v)L.set(v,[v,String(r.C),String(r.D),String(r.E)])}
+    if(!L.size)return refuser('aucun titre en colonne B.');
+    const avant=new Set(S.titles),moins=S.titles.filter(t=>!L.has(t)).length,plus=[...L.keys()].filter(t=>!avant.has(t)).length;
+    const fermer=()=>{$('#conf').hidden=true};
+    $('#conf').hidden=false;scrollTo(0,0);
+    $('#conf').replaceChildren(el('p',{textContent:'La liste passera de '+avant.size+' à '+L.size+' titres : '+moins+' supprimé(s), '+plus+' ajouté(s). Les statuts et notes seront remplacés par ceux du fichier, ici et en ligne.'}),
+      el('button',{textContent:'Exporter d’abord une sauvegarde',onclick:()=>$('#x').onclick()}),' ',
+      el('button',{textContent:'Remplacer',onclick:()=>{
+        if(!admin())return fermer();
+        charger([...L.values()]);if(rows[0].F=='Affiche')reprendre(rows);
+        for(const t in S.map)if(!S.map[t])delete S.map[t];
+        fermer();save();grid();sync();
+      }}),' ',el('button',{textContent:'Annuler',onclick:fermer}));
+  }catch{refuser('fichier illisible.')}
 };
-lire().catch(()=>{}).then(()=>{grid();appliquerRole();synchroniser().then(()=>{chargerBanniere();sync()})});
+$('#fg').onchange=()=>grid();
+$('#qx').onclick=()=>{$('#q').value='';grid();$('#q').focus()};
+$('#rf').onclick=()=>{for(const s of ['#fs','#n1','#n2','#fg'])$(s).value='';grid()};
+$('#ban h1').onclick=accueil;
+grid();appliquerRole();synchroniser().then(()=>{chargerBanniere();sync()});
 </script></html>
