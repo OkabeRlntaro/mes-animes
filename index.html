@@ -41,6 +41,7 @@ html,body{overflow-x:clip}
 #menu div>*{display:block;width:100%;box-sizing:border-box;margin:0;font:inherit;line-height:1.4;text-align:left;padding:7px 12px}
 #ban h1{cursor:pointer}#fg{max-width:100%}#conf{background:#4a2330;border-radius:8px;padding:12px 16px;margin-bottom:16px}
 @media(max-width:700px){#rech{order:-1;flex:1 0 100%}#fg{flex:1 1 40%}}
+.st.neuf{background:#2f7df6;color:#fff}
 </style>
 <div id="role"><b id="rn"></b> <button id="rm"></button><span id="rp" hidden> <input id="jt" type="password" placeholder="Mot de passe" autocomplete="current-password"> <button id="co">Valider</button> <small id="re"></small></span></div>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
@@ -48,7 +49,7 @@ html,body{overflow-x:clip}
 <button id="a">Ajouter un animé</button>
 <select id="fs" aria-label="Filtrer par statut"></select><span>Note de <select id="n1" aria-label="Note minimale"></select> à <select id="n2" aria-label="Note maximale"></select></span><select id="fg" aria-label="Filtrer par genre"></select><select id="tri" aria-label="Ordre de tri"><option value="az">Ordre alphabétique<option value="haut">Meilleures notes d’abord<option value="bas">Notes les plus basses d’abord</select><span id="nb"></span>
 <details id="menu"><summary aria-label="Menu">☰</summary><div><label>Importer un Excel<input id="f" type="file" accept=".xlsx,.xls,.ods,.csv" hidden></label><button id="x">Exporter en Excel</button><button id="sy">Synchroniser maintenant</button></div></details></header>
-<main><small id="etat"></small><small id="nuage"></small><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="conf" hidden></div><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
+<main><small id="etat"></small><small id="nuage"></small><div id="ajout" hidden><input id="at" placeholder="Titre" size="36"> <select id="as" aria-label="Statut"><option value="">Statut<option>En cours<option>Terminé<option>Nouvelle sortie</select> <input id="an" type="number" min="0" max="10" step="0.5" placeholder="Note /10"> <button id="ok">Ajouter</button></div><datalist id="statuts"><option>Terminé<option>En cours<option>À voir<option>Abandonné</datalist><p id="msg"></p><div id="conf" hidden></div><div id="grid"></div></main><nav id="index" aria-label="Accès rapide"></nav>
 <script src="xlsx.js"></script><script src="data.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -98,13 +99,13 @@ function gql(query,variables){
   };
   return file=file.then(run,run);
 }
-const F='id genres format episodes title{romaji english} coverImage{large} nextAiringEpisode{episode}';
+const F='id status genres format episodes title{romaji english} coverImage{large} nextAiringEpisode{episode}';
 async function search(list,per=1){
   const v={};list.forEach((t,i)=>v['q'+i]=t);
   const d=await gql('query('+list.map((_,i)=>'$q'+i+':String').join()+'){'+list.map((_,i)=>`s${i}:Page(perPage:${per}){media(search:$q${i},type:ANIME){${F}}}`).join('')+'}',v);
   return list.map((_,i)=>d['s'+i].media);
 }
-const mini=m=>({...(m.genres&&{g:m.genres}),id:m.id,f:m.format,n:m.title.english||m.title.romaji,img:m.coverImage.large,c:m.episodes||(m.nextAiringEpisode?m.nextAiringEpisode.episode-1:0)});
+const mini=m=>({...(m.status=='NOT_YET_RELEASED'&&{w:1}),...(m.genres&&{g:m.genres}),id:m.id,f:m.format,n:m.title.english||m.title.romaji,img:m.coverImage.large,c:m.episodes||(m.nextAiringEpisode?m.nextAiringEpisode.episode-1:0)});
 function choose(t,m){S.map[t]=m.id;S.info[m.id]={...S.info[m.id],...mini(m)}}
 const variantes=t=>[...new Set([t.replace(/\(.*?\)/g,''),...t.split(/[\/(]/)].map(x=>x.replace(')','').trim()).filter(x=>x&&x!=t))];
 async function sync(){
@@ -130,10 +131,12 @@ async function sync(){
       for(const id of ids)S.info[id].g=d.Page.media.find(m=>m.id==id)?.genres||[];
       save();if(!current)grid();
     }
-    const reste=[...new Set(S.titles.map(t=>S.map[t]).filter(id=>id&&S.info[id]&&S.info[id].v!=2))];
+    const verif=ids=>{if(!admin())return;let c=false;for(const t of S.titles)if(!ids||ids.has(S.map[t]))c=auto(t)||c;if(c){save();if(!current)grid()}};
+    verif();cache.clear();
+    const reste=[...new Set(S.titles.map(t=>S.map[t]).filter(id=>{const i=id&&S.info[id];return i&&(admin()?i.v!=3||Date.now()-(i.maj||0)>6048e5:!i.saisons)}))];
     for(let k=0;k<reste.length;k+=50){
-      etat('en','Saisons, OVA et films : '+k+' / '+reste.length);
-      await completer(reste.slice(k,k+50));
+      etat('en','Vérification des sorties : '+k+' / '+reste.length);
+      await completer(reste.slice(k,k+50));verif(new Set(reste.slice(k,k+50)));
     }
     
     if(S.titles.some(t=>!(t in S.map))){busy=false;return sync()}
@@ -145,7 +148,7 @@ const img=t=>url(t)?el('img',{src:url(t),loading:'lazy',alt:'',onload:e=>{const 
 const court=s=>/^\s*en cours/i.test(s||'')?'En cours':(s||'').trim();
 function carte(t){
   const [s,n]=S.infos[t]||[],v=el('span',{className:'v'},img(t));
-  if(s)v.append(el('span',{className:'st'+(/^termin/i.test(s)?' fini':/^en cours/i.test(s)?' cours':''),textContent:court(s)}));
+  if(s)v.append(el('span',{className:'st'+(/^termin/i.test(s)?' fini':/^en cours/i.test(s)?' cours':/^nouvelle/i.test(s)?' neuf':''),textContent:court(s)}));
   if(n!==undefined&&n!=='')v.append(el('span',{className:'no',textContent:String(n).replace('.',',')+'/10 ★'}));
   return v;
 }
@@ -235,14 +238,34 @@ async function completer(ids){
     const i=S.info[s.id];if(!i)continue;
     const L=new Map([...s.bonus,...[...s.chaine].filter(id=>cache.has(id)).map(id=>[id,cache.get(id)])]);
     i.saisons=[...L.values()].map(m=>{const a=m.startDate||{},x={...mini(m),d:(a.year||9999)*10000+(a.month||0)*100+(a.day||0)};delete x.img;delete x.g;return x}).sort((a,b)=>a.d-b.d);
-    i.v=2;
+    i.v=3;i.maj=Date.now();
   }
   save();
 }
+function detecter(t){
+  const id=S.map[t];if(!admin()||!S.info[id]?.saisons)return false;
+  S.connu=S.connu||{};S.coche=S.coche||{};
+  const L=base_s(t),sortis=L.filter(s=>!s.w&&(s.c||s.f=='MOVIE')).map(s=>s.id),avenir=L.filter(s=>s.w).map(s=>s.id);
+  const k=S.connu[t];
+  if(!k||k.r!=id){S.connu[t]={r:id,ids:sortis};return true}
+  let change=false;
+  for(const x of avenir)if(k.ids.includes(x)){k.ids=k.ids.filter(y=>y!=x);delete S.seen[x];delete S.coche[x];change=true}
+  const neufs=sortis.filter(x=>!k.ids.includes(x));
+  if(!neufs.length)return change;
+  k.ids.push(...neufs);
+  if(/^(termin|nouvelle)/i.test(statut(t))&&S.infos[t]){
+    S.infos[t][0]='Nouvelle sortie';
+    if(S.perso[t])S.perso[t].push(...L.filter(s=>neufs.includes(s.id)&&!bonus(s)).map(s=>s.c));
+  }
+  return true;
+}
 function auto(t){
-  if(!/^termin/i.test(statut(t)))return false;
-  S.coche=S.coche||{};let change=false;
+  let change=detecter(t);
+  if(!/^termin/i.test(statut(t)))return change;
+  S.coche=S.coche||{};
+  const avenir=new Set(base_s(t).filter(s=>s.w).map(s=>s.id));
   for(const s of [...liste(t),...films(t)]){
+    if(avenir.has(s.id))continue;
     const vu=S.seen[s.id]||(S.seen[s.id]={}),fait=S.coche[s.id]||0;
     for(let n=fait+1;n<=s.c;n++){vu[n]=1;change=true}
     S.coche[s.id]=Math.max(fait,s.c);
@@ -292,12 +315,12 @@ async function page(t){
   };
   montrer();
   if(!i)return;
-  try{if(i.v!=2)await completer([i.id]);if(current==t){montrer();const c=$('#es');if(c&&!S.perso[t])c.value=liste(t).map(s=>s.c).join(', ')}}catch(e){$('#msg').textContent=e.message}
+  try{if(i.v!=3)await completer([i.id]);if(current==t){montrer();const c=$('#es');if(c&&!S.perso[t])c.value=liste(t).map(s=>s.c).join(', ')}}catch(e){$('#msg').textContent=e.message}
 }
 function renommer(a,b){
   if(S.titles.some(x=>x!=a&&x.toLowerCase()==b.toLowerCase()))return false;
   S.titles[S.titles.indexOf(a)]=b;
-  for(const o of [S.infos,S.map,S.aff,S.perso])if(a in o){o[b]=o[a];delete o[a]}
+  for(const o of [S.infos,S.map,S.aff,S.perso,S.connu||{}])if(a in o){o[b]=o[a];delete o[a]}
   for(const k in S.seen)if(k.startsWith('p:'+a+':')){S.seen['p:'+b+k.slice(a.length+2)]=S.seen[k];delete S.seen[k]}
   for(const k in S.coche)if(k.startsWith('p:'+a+':')){S.coche['p:'+b+k.slice(a.length+2)]=S.coche[k];delete S.coche[k]}
   if(!S.map[b]){delete S.map[b];delete S.aff[b]}
@@ -305,7 +328,7 @@ function renommer(a,b){
 }
 function edition(t){
   const [s,n]=S.infos[t]||['',''];
-  const actuel=court(s),choix=['En cours','Terminé'];if(actuel&&!choix.includes(actuel))choix.push(actuel);
+  const actuel=court(s),choix=['En cours','Terminé','Nouvelle sortie'];if(actuel&&!choix.includes(actuel))choix.push(actuel);
   const st=el('select',{},el('option',{value:'',textContent:'Non renseigné'}),...choix.map(x=>el('option',{value:x,textContent:x})));st.value=actuel;
   const no=el('input',{type:'number',min:0,max:10,step:'any',value:String(n||'').replace(',','.')});
   const es=el('input',{id:'es',value:liste(t).map(x=>x.c).join(', '),size:30,placeholder:'ex. : 25, 24, 12'});
@@ -320,7 +343,7 @@ function edition(t){
       $('#msg').textContent='';editing='';save();page(nv||t);sync();
     }}),' ',el('button',{textContent:'🗑 Supprimer de la liste',style:'background:#a32b2b',onclick:e=>{
       const b=e.target;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Cliquer encore pour supprimer définitivement';return}
-      S.titles=S.titles.filter(x=>x!=t);for(const o of [S.infos,S.map,S.aff,S.perso])delete o[t];
+      S.titles=S.titles.filter(x=>x!=t);for(const o of [S.infos,S.map,S.aff,S.perso,S.connu||{}])delete o[t];
       editing='';save();retour();
     }}),' ',el('button',{textContent:'Rétablir les saisons automatiques',onclick:()=>{delete S.perso[t];save();page(t)}})));
 }
@@ -387,7 +410,7 @@ async function chargerBanniere(){
 const F_SYNC='mes-animes.json';
 function etatLocal(){
   const r={};
-  for(const t of S.titles){r['t'+t]=JSON.stringify([S.infos[t],S.perso[t]??null]);if(t in S.map)r['m'+t]=JSON.stringify([S.map[t],S.aff[t]??null])}
+  for(const t of S.titles){r['t'+t]=JSON.stringify([S.infos[t],S.perso[t]??null,S.connu?.[t]??null]);if(t in S.map)r['m'+t]=JSON.stringify([S.map[t],S.aff[t]??null])}
   for(const id in S.seen)r['s'+id]=JSON.stringify([S.seen[id],S.coche?.[id]??null]);
   return r;
 }
@@ -398,14 +421,14 @@ function marquer(){
 }
 function fusionner(d){
   let change=false;S.coche=S.coche||{};
-  for(const id in d.info||{})if(!S.info[id]||(d.info[id].v||0)>(S.info[id].v||0)||(d.info[id].g&&!S.info[id].g)){S.info[id]=d.info[id];change=true}
+  for(const id in d.info||{})if(!S.info[id]||(d.info[id].maj||0)>(S.info[id].maj||0)||(d.info[id].v||0)>(S.info[id].v||0)||(d.info[id].g&&!S.info[id].g)){S.info[id]=d.info[id];change=true}
   for(const [k,x] of Object.entries(d.h||{})){
     if(S.h[k]&&S.h[k][0]>=x[0])continue;
     S.h[k]=x;change=true;const n=k.slice(1),v=x[1]&&JSON.parse(x[1]);
     if(k[0]=='s'){if(v){S.seen[n]=v[0];v[1]==null?delete S.coche[n]:S.coche[n]=v[1]}else{delete S.seen[n];delete S.coche[n]}continue}
-    if(!v){if(k[0]=='t'){S.titles=S.titles.filter(t=>t!=n);for(const o of [S.infos,S.perso,S.map,S.aff])delete o[n]}else{delete S.map[n];delete S.aff[n]}continue}
+    if(!v){if(k[0]=='t'){S.titles=S.titles.filter(t=>t!=n);for(const o of [S.infos,S.perso,S.map,S.aff,S.connu||{}])delete o[n]}else{delete S.map[n];delete S.aff[n]}continue}
     if(k[0]=='t'&&!S.titles.includes(n))S.titles.push(n);
-    (k[0]=='t'?[S.infos,S.perso]:[S.map,S.aff]).forEach((o,i)=>v[i]==null?delete o[n]:o[n]=v[i]);
+    (k[0]=='t'?[S.infos,S.perso,S.connu||(S.connu={})]:[S.map,S.aff]).forEach((o,i)=>v[i]==null?delete o[n]:o[n]=v[i]);
   }
   return change;
 }
