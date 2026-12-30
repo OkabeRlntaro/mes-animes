@@ -42,6 +42,8 @@ html,body{overflow-x:clip}
 #ban h1{cursor:pointer}#fg{max-width:100%}#conf{background:#4a2330;border-radius:8px;padding:12px 16px;margin-bottom:16px}
 @media(max-width:700px){#rech{order:-1;flex:1 0 100%}#fg{flex:1 1 40%}}
 .st.neuf{background:#2f7df6;color:#fff}
+.an{position:absolute;left:6px;bottom:6px;padding:3px 9px;border-radius:8px;font-size:13px;font-weight:700;background:#000c;color:#fff}
+@media(max-width:700px){.an{left:3px;font-size:11px;padding:2px 5px}}
 </style>
 <div id="role"><b id="rn"></b> <button id="rm"></button><span id="rp" hidden> <input id="jt" type="password" placeholder="Mot de passe" autocomplete="current-password"> <button id="co">Valider</button> <small id="re"></small></span></div>
 <div id="ban"><div></div><h1>Mes animés</h1><div></div></div>
@@ -82,7 +84,7 @@ const base_s=t=>{const i=S.info[S.map[t]];return i?.saisons||(i?[{id:i.id,c:i.c,
 const bonus=s=>['MOVIE','OVA','SPECIAL'].includes(s.f);
 // OVA et films, sauf ceux qui figurent déjà comme titres séparés dans la liste
 const films=t=>{const ailleurs=new Set(S.titles.filter(x=>x!=t).map(x=>S.map[x]));return base_s(t).filter(s=>bonus(s)&&(s.id==S.map[t]||!ailleurs.has(s.id))).map(s=>({...s,c:s.f=='MOVIE'?1:s.c||1}))};
-const liste=t=>{const tv=base_s(t).filter(s=>!bonus(s));return S.perso[t]?S.perso[t].map((c,k)=>({id:tv[k]?.id??'p:'+t+':'+k,c,n:tv[k]?.n||''})):tv};
+const liste=t=>{const tv=base_s(t).filter(s=>!bonus(s));return S.perso[t]?S.perso[t].map((c,k)=>({id:tv[k]?.id??'p:'+t+':'+k,c,n:tv[k]?.n||'',d:tv[k]?.d})):tv};
 const nombres=v=>String(v).split(/[;,]/).map(x=>+x.split(':').pop()).filter(n=>n>0&&n<=5000).map(Math.floor);
 
 // AniList : 30 requêtes par minute, donc une toutes les 2,2 secondes
@@ -99,13 +101,13 @@ function gql(query,variables){
   };
   return file=file.then(run,run);
 }
-const F='id status genres format episodes title{romaji english} coverImage{large} nextAiringEpisode{episode}';
+const F='id status genres startDate{year month day} format episodes title{romaji english} coverImage{large} nextAiringEpisode{episode}';
 async function search(list,per=1){
   const v={};list.forEach((t,i)=>v['q'+i]=t);
   const d=await gql('query('+list.map((_,i)=>'$q'+i+':String').join()+'){'+list.map((_,i)=>`s${i}:Page(perPage:${per}){media(search:$q${i},type:ANIME){${F}}}`).join('')+'}',v);
   return list.map((_,i)=>d['s'+i].media);
 }
-const mini=m=>({...(m.status=='NOT_YET_RELEASED'&&{w:1}),...(m.genres&&{g:m.genres}),id:m.id,f:m.format,n:m.title.english||m.title.romaji,img:m.coverImage.large,c:m.episodes||(m.nextAiringEpisode?m.nextAiringEpisode.episode-1:0)});
+const mini=m=>({...(m.startDate?.year&&{y:m.startDate.year}),...(m.status=='NOT_YET_RELEASED'&&{w:1}),...(m.genres&&{g:m.genres}),id:m.id,f:m.format,n:m.title.english||m.title.romaji,img:m.coverImage.large,c:m.episodes||(m.nextAiringEpisode?m.nextAiringEpisode.episode-1:0)});
 function choose(t,m){S.map[t]=m.id;S.info[m.id]={...S.info[m.id],...mini(m)}}
 const variantes=t=>[...new Set([t.replace(/\(.*?\)/g,''),...t.split(/[\/(]/)].map(x=>x.replace(')','').trim()).filter(x=>x&&x!=t))];
 async function sync(){
@@ -146,10 +148,17 @@ async function sync(){
 }
 const img=t=>url(t)?el('img',{src:url(t),loading:'lazy',alt:'',onload:e=>{const r=e.target.naturalWidth/e.target.naturalHeight;e.target.classList.toggle('entiere',r>0.85||r<0.5)}}):el('div',{className:'ph'});
 const court=s=>/^\s*en cours/i.test(s||'')?'En cours':(s||'').trim();
+const annee=s=>{const a=Math.floor((s?.d||0)/10000);return a&&a<9999?a:s?.y||0};
+const entre=s=>annee(s)?' · '+annee(s):'';
+function premiere(t){
+  const L=base_s(t).filter(s=>!s.w),tv=L.filter(s=>!bonus(s)&&annee(s)),a=(tv.length?tv:L).map(annee).filter(Boolean);
+  return a.length?Math.min(...a):S.info[S.map[t]]?.y||0;
+}
 function carte(t){
   const [s,n]=S.infos[t]||[],v=el('span',{className:'v'},img(t));
   if(s)v.append(el('span',{className:'st'+(/^termin/i.test(s)?' fini':/^en cours/i.test(s)?' cours':/^nouvelle/i.test(s)?' neuf':''),textContent:court(s)}));
   if(n!==undefined&&n!=='')v.append(el('span',{className:'no',textContent:String(n).replace('.',',')+'/10 ★'}));
+  if(premiere(t))v.append(el('span',{className:'an',textContent:premiere(t)}));
   return v;
 }
 const statut=t=>((S.infos[t]||[])[0]||'').trim().toLowerCase();
@@ -217,7 +226,7 @@ function etat(classe,texte){$('#charge').replaceChildren(el('i',{className:class
 const cache=new Map(),BONUS=['MOVIE','OVA','SPECIAL'];
 async function completer(ids){
   const series=ids.map(id=>({id,chaine:new Set([id]),bonus:new Map(),todo:[id]}));
-  const N=`type ${F} startDate{year month day}`;
+  const N=`type ${F}`;
   while(series.some(s=>s.todo.length)){
     const besoin=[...new Set(series.flatMap(s=>s.todo))].filter(id=>!cache.has(id));
     for(let k=0;k<besoin.length;k+=25){
@@ -237,7 +246,7 @@ async function completer(ids){
   for(const s of series){
     const i=S.info[s.id];if(!i)continue;
     const L=new Map([...s.bonus,...[...s.chaine].filter(id=>cache.has(id)).map(id=>[id,cache.get(id)])]);
-    i.saisons=[...L.values()].map(m=>{const a=m.startDate||{},x={...mini(m),d:(a.year||9999)*10000+(a.month||0)*100+(a.day||0)};delete x.img;delete x.g;return x}).sort((a,b)=>a.d-b.d);
+    i.saisons=[...L.values()].map(m=>{const a=m.startDate||{},x={...mini(m),d:(a.year||9999)*10000+(a.month||0)*100+(a.day||0)};delete x.img;delete x.y;delete x.g;return x}).sort((a,b)=>a.d-b.d);
     i.v=3;i.maj=Date.now();
   }
   save();
@@ -309,8 +318,8 @@ async function page(t){
       save();montrer();
     };
     eps.replaceChildren(...L.length||films(t).length?[el('p',{},el('button',{textContent:'Tout marquer comme vu',onclick:()=>tout(true)}),' ',el('button',{textContent:'Tout retirer',onclick:e=>{const b=e.target;if(b.dataset.ok)tout(false);else{b.dataset.ok=1;b.textContent='Cliquer encore pour tout retirer'}}}))]:[],el('p',{textContent:L.length+' saison(s), '+L.reduce((a,s)=>a+s.c,0)+' épisodes. Cliquez sur un numéro pour le marquer comme vu.'}),
-      ...L.flatMap((s,k)=>[el('h3',{textContent:'Saison '+(k+1)+(s.n?' : '+s.n:'')+' ('+s.c+' épisodes)'}),el('div',{},...Array.from({length:s.c},(_,n)=>ep(s.id,n+1,n+1)))]),
-      ...films(t).flatMap(s=>[el('h3',{textContent:(s.f=='MOVIE'?'Film : ':s.f=='OVA'?'OVA : ':'Spécial : ')+s.n}),
+      ...L.flatMap((s,k)=>[el('h3',{textContent:'Saison '+(k+1)+(s.n?' : '+s.n:'')+entre(s)+' ('+s.c+' épisodes)'}),el('div',{},...Array.from({length:s.c},(_,n)=>ep(s.id,n+1,n+1)))]),
+      ...films(t).flatMap(s=>[el('h3',{textContent:(s.f=='MOVIE'?'Film : ':s.f=='OVA'?'OVA : ':'Spécial : ')+s.n+entre(s)}),
         el('div',{},...(s.f=='MOVIE'?[ep(s.id,1,'Film vu')]:Array.from({length:s.c},(_,n)=>ep(s.id,n+1,n+1))))]));
   };
   montrer();
